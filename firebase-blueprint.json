@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "WorkspaceProject": {
+      "title": "WorkspaceProject",
+      "description": "A multi-AI collaboration workspace owned by the founder.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "objective": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "activeLeadProvider": {
+          "type": "string",
+          "enum": ["openai", "anthropic", "google", "deepseek"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "objective", "activeLeadProvider", "createdAt", "updatedAt"]
+    },
+    "MemoryEntry": {
+      "title": "MemoryEntry",
+      "description": "Shared project memory entry (objective, decision, code version, contribution, documentation, test result, task history).",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["objective", "decision", "code_version", "contribution", "documentation", "test_result", "task_history"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16000
+        },
+        "providerId": {
+          "type": "string",
+          "enum": ["founder", "openai", "anthropic", "google", "deepseek"]
+        },
+        "approvedByFounder": {
+          "type": "boolean"
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "versionTag": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["projectId", "ownerId", "category", "title", "content", "providerId", "approvedByFounder", "createdAt", "updatedAt"]
+    },
+    "UserGovernanceSettings": {
+      "title": "UserGovernanceSettings",
+      "description": "Founder-controlled provider governance, model IDs, memory sharing permissions, rate limits, and spending caps (no API keys stored).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spendingLimitUsd": {
+          "type": "number"
+        },
+        "rateLimitPerMinute": {
+          "type": "integer"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "spendingLimitUsd", "rateLimitPerMinute", "theme", "updatedAt"]
+    },
+    "UsageRecord": {
+      "title": "UsageRecord",
+      "description": "Per-request token, latency, and cost telemetry record for a provider invocation.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "providerId": {
+          "type": "string",
+          "enum": ["openai", "anthropic", "google", "deepseek"]
+        },
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["single", "parallel", "debate", "coordinator", "coding", "research", "code_lab"]
+        },
+        "promptTokens": {
+          "type": "integer"
+        },
+        "completionTokens": {
+          "type": "integer"
+        },
+        "estimatedCostUsd": {
+          "type": "number"
+        },
+        "latencyMs": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["success", "error"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "providerId", "modelId", "mode", "promptTokens", "completionTokens", "estimatedCostUsd", "latencyMs", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/WorkspaceProject" },
+      "description": "Founder-owned multi-AI collaboration projects."
+    },
+    "/projects/{projectId}/memory/{entryId}": {
+      "schema": { "$ref": "#/entities/MemoryEntry" },
+      "description": "Shared project memory entries scoped to a parent project."
+    },
+    "/users/{userId}/governance/{settingId}": {
+      "schema": { "$ref": "#/entities/UserGovernanceSettings" },
+      "description": "Founder model configuration, sharing permissions, rate limits, and spending caps."
+    },
+    "/users/{userId}/usage/{recordId}": {
+      "schema": { "$ref": "#/entities/UsageRecord" },
+      "description": "Per-user AI provider token usage and estimated cost ledger."
+    }
+  }
+}

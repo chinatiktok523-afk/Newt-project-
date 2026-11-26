@@ -1,0 +1,196 @@
+<div class="min-h-screen flex bg-slate-50 text-slate-900 dark:bg-[#070B12] dark:text-slate-100 relative overflow-x-hidden">
+  <!-- Subtle Atmospheric Ambient Backdrop -->
+  <div
+    class="pointer-events-none fixed inset-0 opacity-60 dark:opacity-40"
+    aria-hidden="true"
+    style="background: radial-gradient(circle at 15% 10%, rgba(14, 165, 233, 0.14), transparent 42%), radial-gradient(circle at 85% 85%, rgba(99, 102, 241, 0.12), transparent 45%);"
+  ></div>
+
+  <!-- Mobile / Full-Screen Drawer Overlay -->
+  @if (state.mobileNavOpen()) {
+    <div
+      class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs"
+      [class.lg:hidden]="!state.isFullscreen()"
+      (click)="state.mobileNavOpen.set(false)"
+      aria-hidden="true"
+    ></div>
+  }
+
+  <!-- Left Translucent Navigation Sidebar -->
+  <aside
+    [class]="'top-0 left-0 z-50 h-screen w-64 shrink-0 glass-panel border-r border-slate-200/80 dark:border-white/10 flex flex-col justify-between transition-transform duration-200 ' + (state.isFullscreen() ? 'fixed ' : 'fixed lg:sticky ') + (state.mobileNavOpen() ? 'translate-x-0' : (state.isFullscreen() ? '-translate-x-full' : '-translate-x-full lg:translate-x-0'))"
+  >
+    <div class="p-5 space-y-6 overflow-y-auto">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-display text-lg font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+          PROJECT NEWT
+        </span>
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          (click)="state.mobileNavOpen.set(false)"
+          [class.lg:hidden]="!state.isFullscreen()"
+          class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10 cursor-pointer"
+        >
+          <span class="material-icons text-lg" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <nav aria-label="Primary workspace navigation" class="space-y-1">
+        @for (item of navItems; track item.id) {
+          <button
+            type="button"
+            (click)="state.setTab(item.id)"
+            [attr.aria-current]="state.activeTab() === item.id ? 'page' : null"
+            class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer text-left"
+            [class]="state.activeTab() === item.id
+              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-sm'
+              : 'text-slate-800 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/5'"
+          >
+            <span class="material-icons text-[18px]" aria-hidden="true">{{ item.icon }}</span>
+            <span class="truncate">{{ item.label }}</span>
+          </button>
+        }
+      </nav>
+    </div>
+
+    <!-- Animated AI Connection Indicator Summary -->
+    <div class="p-4 border-t border-slate-200/70 dark:border-white/10 space-y-2.5">
+      <div class="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
+        <span>Active Connectors</span>
+        <span class="font-mono tabular-nums font-medium">{{ state.configuredProvidersCount() }} / 4</span>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5" aria-label="AI provider connection indicators">
+        @for (p of state.providers(); track p.id) {
+          <div class="flex flex-col items-center gap-1 py-1.5 rounded-lg glass-surface" [title]="p.name">
+            <span
+              class="w-2 h-2 rounded-full transition-opacity"
+              [class]="p.configuredOnServer && p.enabled ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400 dark:bg-slate-600'"
+            ></span>
+            <span class="text-[10px] font-mono uppercase text-slate-600 dark:text-slate-400">
+              {{ p.id.slice(0, 3) }}
+            </span>
+          </div>
+        }
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace Column -->
+  <div class="flex-1 min-w-0 flex flex-col relative z-10">
+    <!-- Single-Row Top Bar -->
+    <header class="sticky top-0 z-30 glass-surface border-b border-slate-200/80 dark:border-white/10 px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          aria-label="Open navigation menu"
+          (click)="state.mobileNavOpen.set(true)"
+          [class.lg:hidden]="!state.isFullscreen()"
+          class="p-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-white/10 cursor-pointer"
+        >
+          <span class="material-icons text-xl" aria-hidden="true">menu</span>
+        </button>
+
+        <div class="flex items-center gap-2 text-sm min-w-0">
+          <span class="hidden sm:inline text-slate-500 dark:text-slate-400 whitespace-nowrap">PROJECT NEWT</span>
+          <span class="hidden sm:inline text-slate-400 dark:text-slate-600" aria-hidden="true">/</span>
+          <span class="font-medium text-slate-900 dark:text-white truncate">{{ activeTabLabel() }}</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button
+          type="button"
+          (click)="state.toggleFullscreen()"
+          [attr.aria-pressed]="state.isFullscreen()"
+          [attr.aria-label]="state.isFullscreen() ? 'Exit full screen view' : 'View in full screen'"
+          class="px-3 py-1.5 rounded-lg bg-white/90 dark:bg-white/5 border border-slate-300 dark:border-white/15 text-xs font-medium text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <span class="material-icons text-[16px]" aria-hidden="true">
+            {{ state.isFullscreen() ? 'fullscreen_exit' : 'fullscreen' }}
+          </span>
+          <span class="hidden sm:inline">{{ state.isFullscreen() ? 'Exit Full Screen' : 'Full Screen' }}</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="state.toggleTheme()"
+          [attr.aria-label]="state.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
+          class="px-3 py-1.5 rounded-lg bg-white/90 dark:bg-white/5 border border-slate-300 dark:border-white/15 text-xs font-medium text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <span class="material-icons text-[16px]" aria-hidden="true">
+            {{ state.theme() === 'dark' ? 'light_mode' : 'dark_mode' }}
+          </span>
+          <span class="hidden sm:inline">{{ state.theme() === 'dark' ? 'Light' : 'Dark' }}</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="handleAuthAction()"
+          class="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-950 text-xs font-medium hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          {{ firebase.user() ? 'Sign Out (' + (firebase.user()?.displayName || 'Founder') + ')' : 'Sign In with Google' }}
+        </button>
+      </div>
+    </header>
+
+    <!-- Active View Canvas -->
+    <main
+      [class]="state.isFullscreen() ? 'flex-1 p-4 sm:p-6 lg:px-8 w-full max-w-none' : 'flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto'"
+    >
+      @if (state.statusBanner()) {
+        <div class="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-700 dark:text-amber-300 flex items-center justify-between gap-3">
+          <span>{{ state.statusBanner() }}</span>
+          <button
+            type="button"
+            (click)="state.statusBanner.set(null)"
+            class="font-medium underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      }
+
+      @switch (state.activeTab()) {
+        @case ('home') {
+          <app-newt-home />
+        }
+        @case ('team') {
+          <app-ai-team />
+        }
+        @case ('chat') {
+          <app-multi-chat />
+        }
+        @case ('room') {
+          <app-collab-room />
+        }
+        @case ('workspace') {
+          <app-project-workspace />
+        }
+        @case ('codelab') {
+          <app-code-lab />
+        }
+        @case ('research') {
+          <app-research-center />
+        }
+        @case ('models') {
+          <app-model-settings />
+        }
+        @case ('api') {
+          <app-api-management />
+        }
+        @case ('usage') {
+          <app-usage-costs />
+        }
+      }
+    </main>
+
+    <!-- Quiet Footer -->
+    <footer
+      [class]="state.isFullscreen() ? 'px-6 py-4 border-t border-slate-200/70 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 w-full max-w-none' : 'px-6 py-4 border-t border-slate-200/70 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2 max-w-7xl w-full mx-auto'"
+    >
+      <span>PROJECT NEWT — Human and AI collaboration for the benefit of humanity.</span>
+      <span>Human Founder Authority · Server-Side API Keys</span>
+    </footer>
+  </div>
+</div>

@@ -1,0 +1,6 @@
+{
+  "name": "PROJECT NEWT",
+  "description": "Multi-AI collaboration platform orchestrated by ChatGPT (GPT-6) with official OpenAI, Anthropic, Google Gemini, and DeepSeek connectors, Shared Project Memory, and a Sandboxed Code Laboratory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

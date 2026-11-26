@@ -1,0 +1,165 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Validation Blueprints
+    function isValidWorkspaceProject(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'objective', 'activeLeadProvider', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'objective', 'activeLeadProvider', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.objective is string && data.objective.size() >= 1 && data.objective.size() <= 2000
+        && data.activeLeadProvider in ['openai', 'anthropic', 'google', 'deepseek']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemoryEntry(data, projectId) {
+      return data.keys().hasAll(['projectId', 'ownerId', 'category', 'title', 'content', 'providerId', 'approvedByFounder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['projectId', 'ownerId', 'category', 'title', 'content', 'providerId', 'approvedByFounder', 'language', 'versionTag', 'createdAt', 'updatedAt'])
+        && data.projectId is string && isValidId(data.projectId) && data.projectId == projectId
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.category in ['objective', 'decision', 'code_version', 'contribution', 'documentation', 'test_result', 'task_history']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 16000
+        && data.providerId in ['founder', 'openai', 'anthropic', 'google', 'deepseek']
+        && data.approvedByFounder is bool
+        && (!('language' in data) || (data.language is string && data.language.size() <= 32))
+        && (!('versionTag' in data) || (data.versionTag is string && data.versionTag.size() <= 32))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGovernance(data, userId) {
+      return data.keys().hasAll(['ownerId', 'spendingLimitUsd', 'rateLimitPerMinute', 'theme', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'spendingLimitUsd', 'rateLimitPerMinute', 'theme', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.spendingLimitUsd is number && data.spendingLimitUsd >= 0 && data.spendingLimitUsd <= 100000
+        && data.rateLimitPerMinute is int && data.rateLimitPerMinute >= 1 && data.rateLimitPerMinute <= 600
+        && data.theme in ['dark', 'light']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsageRecord(data, userId) {
+      return data.keys().hasAll(['ownerId', 'providerId', 'modelId', 'mode', 'promptTokens', 'completionTokens', 'estimatedCostUsd', 'latencyMs', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'providerId', 'modelId', 'mode', 'promptTokens', 'completionTokens', 'estimatedCostUsd', 'latencyMs', 'status', 'createdAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.providerId in ['openai', 'anthropic', 'google', 'deepseek']
+        && data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 100
+        && data.mode in ['single', 'parallel', 'debate', 'coordinator', 'coding', 'research', 'code_lab']
+        && data.promptTokens is int && data.promptTokens >= 0 && data.promptTokens <= 10000000
+        && data.completionTokens is int && data.completionTokens >= 0 && data.completionTokens <= 10000000
+        && data.estimatedCostUsd is number && data.estimatedCostUsd >= 0 && data.estimatedCostUsd <= 10000
+        && data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 600000
+        && data.status in ['success', 'error']
+        && data.createdAt is timestamp;
+    }
+
+    // Projects Collection
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(projectId)
+        && isVerifiedUser()
+        && isValidWorkspaceProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isVerifiedUser()
+        && isValidWorkspaceProject(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'objective', 'activeLeadProvider', 'updatedAt']);
+      allow delete: if isValidId(projectId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      // Shared Project Memory Sub-collection (Master Gate)
+      match /memory/{entryId} {
+        allow get: if isValidId(projectId) && isValidId(entryId) && isVerifiedUser()
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow list: if isValidId(projectId) && isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(projectId) && isValidId(entryId)
+          && isVerifiedUser()
+          && isValidMemoryEntry(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow update: if isValidId(projectId) && isValidId(entryId)
+          && isVerifiedUser()
+          && isValidMemoryEntry(incoming(), projectId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'approvedByFounder', 'language', 'versionTag', 'updatedAt']);
+        allow delete: if isValidId(projectId) && isValidId(entryId) && isVerifiedUser()
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // User Governance Settings & Usage Telemetry
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /governance/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(settingId)
+          && isOwner(userId)
+          && isValidGovernance(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(settingId)
+          && isOwner(userId)
+          && isValidGovernance(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['spendingLimitUsd', 'rateLimitPerMinute', 'theme', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+      }
+
+      match /usage/{recordId} {
+        allow get: if isValidId(userId) && isValidId(recordId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(recordId)
+          && isOwner(userId)
+          && isValidUsageRecord(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+  }
+}
